@@ -1,0 +1,247 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |                
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  10                                  
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      snappyHexMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/*********************** Step Control *************************************/
+
+// Which of the steps to run
+castellatedMesh t;
+snap            t;
+addLayers       t;
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/************************ Geometry Definition ******************************/
+
+geometry
+{
+    ring
+    { 
+        type triSurfaceMesh;    
+        file         "Ring.stl";
+    }
+/*
+    MRF
+    {
+        type            searchableCylinder;
+        point1          (0 0 0.04);
+        point2          (0 0 -0.04);  // Fixed closing parenthesis
+        radius          0.250;
+    }
+	waterPartition
+	{
+	 type searchableBox
+	 min    (-0.2 -0.2 -0.023);
+	 max    (0.5 0.5 -0.123);
+	}
+  */
+
+};
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/***************** Castellated Mesh Controls ********************************/
+
+castellatedMeshControls
+{
+    // Refinement parameters
+    maxLocalCells 100000000;
+    maxGlobalCells 100000000; // about 10GB memory
+    minRefinementCells 0;
+    maxLoadUnbalance 0.10;
+    nCellsBetweenLevels 3;  // 3 - 10 to large gives quality problems
+
+    // Explicit feature edge refinement
+    features
+    (
+          { file "Ring.eMesh"; level 2;} // Note: better: level 3
+    );
+
+    // Surface based refinement
+    refinementSurfaces
+    {
+	
+   MRF
+        {
+            level (1 1); // Note: better: levels 3 3
+            cellZone rotatingZone;
+            faceZone rotatingZone;
+            cellZoneInside inside;
+            faceType internal;
+        }
+
+		
+        ring
+        { 
+            level (2 2); // Note: better: levels 3 3
+        }
+    }
+
+    // Feature angle:
+    resolveFeatureAngle 20;		//recommended
+    planarAngle 20;
+	gapLevelIncrement     0;
+    // Region-wise refinement
+    refinementRegions
+    { 
+        ring
+        { 
+            mode distance; 
+            levels ((0.001 2));  // Fixed unbalanced parentheses
+        }
+		
+		
+		MRF
+        { 
+            mode inside; 
+            level 1;  // Fixed unbalanced parentheses
+        }
+		
+    }
+
+    // Mesh selection
+    locationInMesh (0.229 0 0); 
+    allowFreeStandingZoneFaces true;
+};
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/**************************** Snapping Controls *****************************/
+
+snapControls
+{
+    nSmoothPatch 3;	//recommended
+    tolerance 2.0;	//recommended
+    nSolveIter 100;	//recommended
+    nRelaxIter 5;	//improved (10-20-50)
+    nFeatureSnapIter 10;	//improved (50-100)
+
+    // Feature snapping settings
+    implicitFeatureSnap true;
+    explicitFeatureSnap true;
+    multiRegionFeatureSnap true;
+};
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/*********************** Layer Addition Controls **************************/
+
+addLayersControls
+{
+    relativeSizes true; //true for relative sizes
+    expansionRatio 1.2;	
+    minThickness 1e-4;
+       finalLayerThickness 0.5;       
+
+    // Layers configuration (empty in your case)
+    layers
+    {
+       ring
+       {
+       finalLayerThickness 0.5;
+       nSurfaceLayers 3;
+       
+       }
+      
+    }
+
+      // Advanced settings
+
+    // Static analysis of starting mesh
+
+   featureAngle              100;
+    slipFeatureAngle          30;
+ 
+    nLayerIter                5;
+    nRelaxedIter              20;
+    nRelaxIter                5;
+ 
+    nGrow                     0;
+ 
+    nSmoothSurfaceNormals     1;
+    nSmoothNormals            3;
+    nSmoothThickness          10;
+    maxFaceThicknessRatio     0.5;
+    maxThicknessToMedialRatio 0.6;
+ 
+    minMedialAxisAngle        90;
+    nMedialAxisIter           10;
+ 
+    nBufferCellsNoExtrude     0;
+    additionalReporting       false;
+//    nSmoothDisplacement       0;
+//    detectExtrusionIsland     false;
+
+};
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/*********************** Mesh Quality Controls *****************************/
+
+
+meshQualityControls
+{
+    #include "meshQualityDict"
+ 
+    // Optional : some meshing phases allow usage of relaxed rules.
+    // See e.g. addLayersControls::nRelaxedIter.
+    relaxed
+    {
+        //- Maximum non-orthogonality allowed. Set to 180 to disable.
+        maxNonOrtho 180;
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/********************** Write Flags ***************************************/
+
+writeFlags
+(
+    scalarLevels    // write volScalarField with cellLevel for postprocessing
+    layerSets       // write cellSets, faceSets of faces in layer
+    layerFields     // write volScalarField for layer coverage
+);
+
+///////////////////////////////////////////////////////////////////////////////
+
+
+///////////////////////////////////////////////////////////////////////////////
+
+/************************* Merge Tolerance ********************************/
+
+mergeTolerance 1e-6;  // Merge tolerance. Is fraction of overall bounding box of initial mesh.
+
+///////////////////////////////////////////////////////////////////////////////
